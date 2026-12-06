@@ -12,31 +12,51 @@
     }
   } catch {}
 
-  const chords = [
-    [38, 50, 53, 57], [34, 46, 50, 53], [31, 43, 46, 50], [33, 45, 49, 52],
-    [38, 50, 53, 57], [39, 51, 55, 58], [34, 46, 50, 53], [33, 45, 49, 55]
+  // Original twelve-bar score. Each harmony gives bass, tenor, alto and soprano.
+  const harmonies = [
+    [36, 48, 55, 63], [32, 48, 55, 60], [41, 48, 56, 62], [38, 50, 55, 59],
+    [36, 51, 55, 62], [33, 48, 53, 60], [39, 51, 58, 62], [31, 47, 53, 60],
+    [36, 48, 55, 63], [32, 51, 60, 67], [41, 53, 59, 65], [31, 50, 55, 62]
   ];
-  const melody = [
-    [62, null, 65, 64], [60, null, 57, null], [58, 62, 65, null], [61, null, 64, 67],
-    [69, null, 65, 62], [67, 70, 67, null], [65, null, 62, 58], [61, null, 57, 61]
+  // [beat offset, MIDI pitch, length in beats]
+  const mainMotif = [
+    [[2, 55, 1.6]],
+    [[0, 60, 1.25], [1.5, 63, .65], [2.5, 62, 1.1]],
+    [[0, 56, 1.65], [2, 60, .75], [3, 67, .75]],
+    [[0, 65, 1.5], [2, 62, .8], [3, 59, .8]],
+    [[0, 67, 1.45], [1.5, 70, .8], [2.5, 72, 1.25]],
+    [[0, 68, 1.4], [2, 65, .8], [3, 60, .8]],
+    [[0, 63, 1.4], [1.5, 67, .7], [2.5, 70, 1.2]],
+    [[0, 71, 1.3], [1.5, 65, .8], [2.5, 62, 1.25]],
+    [[0, 72, 1.75], [2, 75, .7], [3, 74, .75]],
+    [[0, 72, 1.45], [2, 67, .7], [3, 68, .75]],
+    [[0, 65, 1.3], [1.5, 71, .75], [2.5, 70, 1.05]],
+    [[0, 67, 1.75], [2, 62, 1.75]]
   ];
+  const profiles = {
+    choir: [[710, 235, .74], [1200, 340, .33], [2480, 600, .14]],
+    horn: [[360, 200, .42], [780, 360, .61], [1500, 560, .28]],
+    strings: [[300, 185, .24], [970, 525, .62], [2280, 670, .25]]
+  };
+  const passages = [[0, 2.5], [0, 1.5, 3], [0, 1.5, 2.5, 3.5]];
   const themes = {
-    '제우스': { transpose: -2, bpm: 104, lead: [69, 67, 73, 70] },
-    '헤라': { transpose: -1, bpm: 84, lead: [65, 69, 68, 62] },
-    '포세이돈': { transpose: -4, bpm: 94, lead: [62, 65, 69, 65] },
-    '데메테르': { transpose: 2, bpm: 82, lead: [62, 67, 65, 69] },
-    '아테나': { transpose: 0, bpm: 100, lead: [62, 64, 69, 65] },
-    '아폴론': { transpose: 3, bpm: 92, lead: [62, 69, 74, 72] },
-    '아르테미스': { transpose: 5, bpm: 98, lead: [69, null, 65, 67] },
-    '아레스': { transpose: -5, bpm: 112, lead: [62, 63, 57, 62] },
-    '아프로디테': { transpose: 1, bpm: 84, lead: [65, 64, 69, 67] },
-    '헤파이스토스': { transpose: -6, bpm: 106, lead: [62, 57, 63, 62] },
-    '헤르메스': { transpose: 2, bpm: 108, lead: [62, 65, 64, 69] },
-    '디오니소스': { transpose: -1, bpm: 96, lead: [62, 63, 66, 65] }
+    '제우스': { transpose: -2, bpm: 106, offset: 8 },
+    '헤라': { transpose: 1, bpm: 91, offset: 4 },
+    '포세이돈': { transpose: -4, bpm: 98, offset: 5 },
+    '데메테르': { transpose: 2, bpm: 89, offset: 2 },
+    '아테나': { transpose: 0, bpm: 102, offset: 6 },
+    '아폴론': { transpose: 3, bpm: 96, offset: 1 },
+    '아르테미스': { transpose: 5, bpm: 99, offset: 3 },
+    '아레스': { transpose: -5, bpm: 110, offset: 9 },
+    '아프로디테': { transpose: 1, bpm: 88, offset: 2 },
+    '헤파이스토스': { transpose: -6, bpm: 104, offset: 10 },
+    '헤르메스': { transpose: 2, bpm: 108, offset: 7 },
+    '디오니소스': { transpose: -1, bpm: 97, offset: 11 }
   };
 
   const voices = new Set();
-  let context, master, timer;
+  const waves = new Map();
+  let context, master, bus, timer;
   let next = 0;
   let bar = 0;
   let generation = 0;
@@ -47,76 +67,107 @@
     try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch {}
   }
 
-  function voice(time, duration, level, type, frequency, attack, decay, tailPitch) {
+  function waveFor(type, frequency) {
+    const key = type + ':' + frequency;
+    if (waves.has(key)) return waves.get(key);
+    const real = new Float32Array(33);
+    const imaginary = new Float32Array(33);
+    for (let harmonic = 1; harmonic < imaginary.length; harmonic++) {
+      const partial = frequency * harmonic;
+      const formants = profiles[type].reduce((sum, [centre, width, strength]) =>
+        sum + strength * Math.exp(-.5 * ((partial - centre) / width) ** 2), 0);
+      const fundamental = type === 'choir' ? .12 : .2;
+      imaginary[harmonic] = ((harmonic === 1 ? fundamental : .025) + formants) / harmonic ** .8;
+    }
+    const wave = context.createPeriodicWave(real, imaginary);
+    waves.set(key, wave);
+    return wave;
+  }
+
+  function voice(time, duration, level, type, frequency, attack, release, { detune = 0, pan = 0, fall = 0 } = {}) {
     const oscillator = context.createOscillator();
     const envelope = context.createGain();
-    oscillator.type = type;
+    if (Object.hasOwn(profiles, type)) oscillator.setPeriodicWave(waveFor(type, frequency));
+    else oscillator.type = type;
+    oscillator.detune.value = detune;
     oscillator.frequency.setValueAtTime(frequency, time);
-    if (tailPitch) {
-      oscillator.frequency.exponentialRampToValueAtTime(tailPitch, time + duration * .65);
-    }
+    if (fall) oscillator.frequency.exponentialRampToValueAtTime(fall, time + duration * .6);
+
     const gain = envelope.gain;
     gain.setValueAtTime(0, time);
     gain.linearRampToValueAtTime(level, time + attack);
-    gain.linearRampToValueAtTime(level * .48, time + decay);
+    gain.linearRampToValueAtTime(level * .72, time + duration - release);
     gain.linearRampToValueAtTime(0, time + duration);
 
     oscillator.connect(envelope);
-    envelope.connect(master);
+    const panner = context.createStereoPanner?.();
+    if (panner) {
+      panner.pan.value = pan;
+      envelope.connect(panner);
+      panner.connect(bus);
+    } else envelope.connect(bus);
     voices.add(oscillator);
     oscillator.onended = () => {
       voices.delete(oscillator);
       oscillator.disconnect();
       envelope.disconnect();
+      panner?.disconnect();
     };
     oscillator.start(time);
-    oscillator.stop(time + duration + .01);
+    oscillator.stop(time + duration + .015);
   }
 
-  function playBar(time, beat) {
+  function playBar(time, beat, index) {
     const transpose = theme?.transpose ?? 0;
-    const chord = chords[bar].map(note => note + transpose);
-    const [bass, low, middle, high] = chord;
+    const [bass, tenor, alto, soprano] = harmonies[index].map(note => note + transpose);
+    const energy = index < 2 ? 0 : index < 7 ? 1 : 2;
+    const long = beat * 3.95;
 
-    // Held voices surround a short, low string figure.
-    for (const note of [low, middle, high]) {
-      voice(time, beat * 3.95, .025, 'triangle', hz(note), .25, beat * 2.85);
-      voice(time, beat * 3.95, .010, 'sine', hz(note + 12) * 1.004, .38, beat * 3.1);
+    voice(time, long, .10, 'strings', hz(bass), .17, .40, { pan: -.18 });
+    voice(time, long, .064, 'sine', hz(bass - 12), .10, .35);
+    for (const [part, note] of [tenor, alto, soprano].entries()) {
+      const pan = (part - 1) * .38;
+      const weight = [.033, .052, .069][energy];
+      voice(time, long, weight, 'choir', hz(note), .31, .43, { detune: -5, pan });
+      voice(time + .06, long - .06, weight * .48, 'choir', hz(note + 12), .39, .42, { detune: 6, pan: -pan });
     }
-    voice(time, beat * 3.9, .065, 'sine', hz(bass - 12), .08, beat * 2.9);
-    const rhythm = [bass, bass, low, bass, bass, high, low, bass];
-    rhythm.forEach((note, step) => {
-      const accent = step % 4 === 0 ? .053 : .028;
-      voice(time + step * beat / 2, beat * .42, accent, 'sawtooth', hz(note), .018, beat * .18);
-    });
 
-    // Low drum hits and a dry upper strike emphasize the march.
-    const hits = bar % 2 ? [0, 1.5, 2, 3.5] : [0, 2, 3];
-    hits.forEach(hit => {
-      const accent = hit === 0 ? .17 : .105;
-      const at = time + beat * hit;
-      voice(at, .34, accent, 'sine', 118, .009, .080, 41);
-      voice(at, .13, accent * .27, 'triangle', 225, .006, .030, 68);
-    });
+    const figure = [bass, tenor, alto, tenor, bass + 12, tenor, soprano, alto];
+    const subdivision = energy ? .5 : 1;
+    const count = energy ? figure.length : 4;
+    for (let i = 0; i < count; i++) {
+      const accents = i % 3 === 0 ? .054 : .029;
+      voice(time + i * subdivision * beat, beat * subdivision * .93, accents, 'strings',
+        hz(figure[i]), .026, .09, { detune: i % 2 ? 3 : -3, pan: i % 2 ? .30 : -.24 });
+    }
 
-    const phrase = theme && bar % 2 === 0 ? theme.lead : melody[bar];
-    phrase.forEach((note, step) => {
-      if (note === null) return;
-      const at = time + beat * (step + .09);
-      const pitch = hz(note + transpose);
-      voice(at, beat * .9, .043, 'triangle', pitch, .085, beat * .53);
-      voice(at, beat * .9, .012, 'sine', pitch * 2, .11, beat * .6);
-    });
+    for (const at of passages[energy]) {
+      const accent = at === 0 ? .18 : .104;
+      const hit = time + at * beat;
+      voice(hit, .42, accent, 'sine', 125, .007, .31, { fall: 44 });
+      voice(hit, .22, accent * .38, 'triangle', 235, .008, .13, { fall: 87, pan: at ? .25 : 0 });
+      if (energy === 2) voice(hit + .022, .17, .037, 'triangle', 415, .006, .12, { fall: 127, pan: -.32 });
+    }
+
+    for (const [at, note, beats] of mainMotif[index]) {
+      const when = time + at * beat;
+      const duration = beats * beat;
+      const pitch = note + transpose;
+      voice(when, duration, [.059, .084, .106][energy], 'horn', hz(pitch),
+        .075, .18, { pan: -.12 });
+      if (energy) voice(when + .03, duration - .03, energy === 2 ? .067 : .039, 'horn',
+        hz(pitch - 12), .10, .16, { detune: 5, pan: .32 });
+    }
   }
 
   function schedule() {
     if (!context || context.state !== 'running') return;
     if (next < context.currentTime) next = context.currentTime + .035;
     while (next < context.currentTime + .55) {
-      const beat = 60 / (theme?.bpm ?? 90);
-      playBar(next, beat);
+      const beat = 60 / (theme?.bpm ?? 94);
+      playBar(next, beat, bar);
       next += beat * 4;
-      bar = (bar + 1) % chords.length;
+      bar = (bar + 1) % harmonies.length;
     }
   }
 
@@ -143,6 +194,30 @@
         master = context.createGain();
         master.gain.setValueAtTime(settings.volume / 100, context.currentTime);
         master.connect(context.destination);
+        bus = context.createGain();
+        bus.connect(master);
+        if (typeof context.createConvolver === 'function') {
+          const frames = Math.ceil(context.sampleRate * 1.8);
+          const impulse = context.createBuffer(2, frames, context.sampleRate);
+          let seed = 7201;
+          for (let channel = 0; channel < impulse.numberOfChannels; channel++) {
+            const samples = impulse.getChannelData(channel);
+            let smoothed = 0;
+            for (let i = Math.floor(.025 * context.sampleRate); i < frames; i++) {
+              seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+              smoothed = .70 * smoothed + .30 * (seed / 2147483648 - 1);
+              samples[i] = smoothed * (1 - i / frames) ** 3;
+            }
+          }
+          const room = context.createConvolver();
+          const wet = context.createGain();
+          room.buffer = impulse;
+          wet.gain.value = .24;
+          bus.connect(room);
+          room.connect(wet);
+          wet.connect(master);
+        }
+
       }
       await context.resume();
       if (requested !== generation || !settings.enabled || document.hidden) return;
@@ -163,7 +238,7 @@
       const selected = Object.hasOwn(themes, name) ? themes[name] : null;
       if (selected === theme) return;
       theme = selected;
-      bar = 0;
+      bar = selected?.offset ?? 0;
       // Replace queued voices only when music is already active.
       // Otherwise the first user gesture will start the selected theme.
       if (timer !== undefined) {
