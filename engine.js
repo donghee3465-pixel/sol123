@@ -1,7 +1,7 @@
 /* Olympus tower rules. Pure game state; no browser, network, or hidden auto-play. */
 (function(root){'use strict';
 const MAX_FLOOR=200,KEY='olympus-tower-v1';
-const DIFFICULTIES={easy:{label:'Easy',hp:180,enemyHp:.8,damage:.65,qte:1500,maxKeys:2},normal:{label:'Normal',hp:140,enemyHp:1,damage:1,qte:1100,maxKeys:3},hard:{label:'Hard',hp:110,enemyHp:1.18,damage:1.22,qte:850,maxKeys:3},challenge:{label:'Challenge',hp:95,enemyHp:1.32,damage:1.4,qte:700,maxKeys:4}};
+const DIFFICULTIES={easy:{label:'Easy',hp:180,enemyHp:.8,damage:.65,qte:1700,window:.40},normal:{label:'Normal',hp:140,enemyHp:1,damage:1,qte:1550,window:.32},hard:{label:'Hard',hp:110,enemyHp:1.18,damage:1.22,qte:1400,window:.26},challenge:{label:'Challenge',hp:95,enemyHp:1.32,damage:1.4,qte:1300,window:.22}};
 const RARITIES=[{name:'일반',en:'Common',color:'#f1f1ed',mult:1},{name:'고급',en:'Uncommon',color:'#7fdc91',mult:1.2},{name:'희귀',en:'Rare',color:'#72b4ff',mult:1.45},{name:'영웅',en:'Epic',color:'#c396fa',mult:1.8},{name:'전설',en:'Legendary',color:'#ffb35c',mult:2.2},{name:'신화',en:'Mythic',color:'#ff7474',mult:2.7}];
 const SLOTS={sword:{name:'검',stat:'물리 공격',icon:'⚔'},staff:{name:'지팡이',stat:'마법 공격',icon:'✦'},armor:{name:'갑옷',stat:'물리 방어',icon:'◈'},robe:{name:'로브',stat:'마법 방어',icon:'✧'}};
 const DOMAINS=[
@@ -23,7 +23,12 @@ const BOSS_NAMES=['알페이오스','카리테스','레토','아스클레피오�
 const BOSS_DOMAINS=[7,10,4,4,5,1,2,10,0,11,2,1,3,4,5,6,8,7,7,9];
 const MID_BOSSES=['엔노디아','아라크네','메두사','아탈란테','테세우스','페르세우스','아킬레우스','미노타우로스','키르케','오리온','탈로스','레아','키마이라','레르네의 히드라','네메시스','테미스','케르베로스','티폰','닉스','크로노스'];
 const ERAS=['새벽','청동','영웅','별빛','불멸'];
-const ITEM_NAMES={sword:['순례자의 철검','헤르메스의 여행검','페르세우스의 곡검','테세우스의 미궁검','아레스의 전쟁검','제우스의 뇌정검'],staff:['견습자의 지팡이','데메테르의 가지','헤카테의 달지팡이','아폴론의 태양지팡이','키르케의 황금지팡이','올림포스의 운명지팡이'],armor:['순례자의 갑옷','헤파이스토스의 흉갑','미르미돈의 전투갑','아킬레우스의 전투갑','아이기스의 수호갑','불멸의 올림포스 갑옷'],robe:['순례자의 로브','헤스티아의 화로옷','델포이 예언자의 로브','헤라의 별빛 로브','아테나의 지혜 로브','닉스의 밤하늘 로브']};
+const ITEM_NAMES={
+ sword:["청동 크시포스","헤르메스의 전령검","페르세우스의 하르페","크노소스의 미궁검","아레스의 코피스","제우스의 벼락검"],
+ staff:["올리브나무 지팡이","데메테르의 밀 이삭 지팡이","헤카테의 달빛 횃불","아폴론의 월계 지팡이","아이아이아의 마법 지팡이","헤르메스의 케리케이온"],
+ armor:["청동 흉갑","헤파이스토스의 단조 흉갑","미르미돈의 청동 갑옷","아킬레우스의 빛나는 흉갑","아테나의 아이기스","올림포스의 불멸 갑주"],
+ robe:["아마포 키톤","헤스티아의 화로 망토","델포이 예언자의 히마티온","헤라의 자줏빛 페플로스","아테나의 직조 망토","닉스의 밤 장막"],
+};
 const ARROWS=['arrowup','arrowleft','arrowdown','arrowright'],LETTERS=['j','k','l'],NUMBERS=['1','2','3','4'],EXTRA=['z','x','c','v'];
 const LABELS={arrowup:'↑',arrowleft:'←',arrowdown:'↓',arrowright:'→'};
 const isInt=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
@@ -32,7 +37,14 @@ function floorInfo(floor,difficulty='normal'){const d=domainFor(floor),era=ERAS[
 function damage(raw,defense){return Math.max(1,Math.round(Math.max(0,raw)*100/(100+Math.max(0,defense))))}
 function rarityWeights(floor){return floor<20?[65,28,7,0,0,0]:floor<40?[42,32,20,6,0,0]:floor<80?[25,30,28,14,3,0]:floor<120?[14,24,30,23,8,1]:floor<160?[8,16,28,28,17,3]:[4,10,22,32,25,7]}
 function itemFromData(data){if(!data||!isInt(data.id,1,10000000)||!Object.hasOwn(SLOTS,data.slot)||!isInt(data.rank,0,5)||!isInt(data.level,1,200))throw Error('장비 형식 오류');const weapon=['sword','staff'].includes(data.slot),rank=RARITIES[data.rank],power=Math.round((weapon?8+data.level*1.35:4+data.level*.5)*rank.mult);return {id:data.id,slot:data.slot,rank:data.rank,level:data.level,name:ITEM_NAMES[data.slot][data.rank],power,price:Math.round((15+data.level*4)*rank.mult),sell:Math.max(1,Math.round((5+data.level)*rank.mult))}}
-function qteRules(floor,difficulty,rng){let pool=floor<=20?[...ARROWS,'j','k']:floor<=60?[...ARROWS,...LETTERS]:floor<=120?[...ARROWS,...LETTERS,...NUMBERS]:[...ARROWS,...LETTERS,...NUMBERS,...EXTRA];let count=floor<=60?1:floor<=180?2:3;if(difficulty==='easy'){count=Math.min(count,2);if(floor<=60)pool=[...ARROWS]}if(difficulty==='hard')count=Math.min(3,count+1);if(difficulty==='challenge')count=Math.min(4,count+1);const sequence=[];for(let i=0;i<count;i++){let options=pool.filter(k=>k!==sequence[i-1]?.key),key=options[Math.floor(rng()*options.length)];const shift=(difficulty==='hard'&&floor>60||difficulty==='challenge'&&floor>50)&&rng()<.25;sequence.push({key,shift})}const reverse=difficulty==='challenge'&&floor>60&&rng()<.25;return {sequence:reverse?[...sequence].reverse():sequence,displaySequence:sequence,reverse,limit:Math.round(DIFFICULTIES[difficulty].qte*(1-Math.min(.25,(floor-1)/800)))}}
+function qteRules(floor,difficulty,rng){
+ const {qte:limit,window}=DIFFICULTIES[difficulty];
+ const keys=floor<=20?[...ARROWS,...LETTERS]:floor<=60?[...ARROWS,...LETTERS,...NUMBERS]:[...ARROWS,...LETTERS,...NUMBERS,...EXTRA];
+ const key=keys[Math.floor(rng()*keys.length)];
+ const width=window-(floor-1)/199*.07;
+ const center=.42+rng()*.34;
+ return {key,limit,zoneStart:center-width/2,zoneEnd:center+width/2};
+}
 class TowerGame{
  constructor(rng=Math.random){this.rng=rng;this.revision=0;this.record={highest:0,wins:0,best:{easy:0,normal:0,hard:0,challenge:0}};this.effects=false;this.recovered=false;this.resumeData=null;this.resetState('normal',false)}
  touch(){this.revision++}
@@ -50,8 +62,26 @@ class TowerGame{
  action(kind){const s=this.s;if(s.phase!=='player'||s.paused)return false;const costs={sword:0,staff:0,thunder:2,guard:1,heal:2};if(!Object.hasOwn(costs,kind))return false;if(s.ap<costs[kind]){this.message('AP가 부족합니다. 검 또는 지팡이의 기본 공격으로 AP를 회복하세요.');return false}if(kind==='heal'&&s.hp===this.maxHp()){this.message('HP가 가득합니다.');return false}s.ap-=costs[kind];let hitText='';const stats=this.stats(),e=this.enemy();if(['sword','staff','thunder'].includes(kind)){const magic=kind!=='sword',raw=(magic?stats.magical:stats.physical)*(kind==='thunder'?1.75:1),dealt=Math.min(s.enemyHp,damage(raw,magic?e.magical:e.physical));s.enemyHp-=dealt;if(kind!=='thunder')s.ap=Math.min(5,s.ap+1);hitText=`${magic?'마법':'물리'} 피해 ${dealt}. `}if(kind==='guard')s.shield=true;if(kind==='heal')s.hp=Math.min(this.maxHp(),s.hp+Math.round(this.maxHp()*.3));if(s.enemyHp<=0)this.clearFloor();else{this.beginEnemy();s.message=hitText+s.message}this.touch();return true}
  checkRage(){const s=this.s;if(this.trial()&&this.enemy().kind==='boss'&&!s.enraged&&s.enemyHp>0&&s.enemyHp<=this.enemy().maxHp/2){s.enraged=true;return true}return false}
  beginEnemy(){const s=this.s;s.chainTotal=this.trial()?(this.checkRage(),s.enraged?3:2):1;s.chainLeft=s.chainTotal;s.curse=this.trial()?(this.rng()<.5?'dodge':'parry'):null;this.nextStrike(true)}
- nextStrike(first=false){const s=this.s;s.chainLeft--;const e=this.enemy(),type=this.rng()<e.domain.physical?'physical':'magical',style=this.pick([{name:'정면 공격',power:1},{name:'강공격',power:1.22},{name:'속공',power:.85}]);const rules=qteRules(s.floor,s.difficulty,this.rng);s.attack={...rules,index:0,remaining:rules.limit,prep:first?900:600,type,style:style.name,power:style.power*(s.enraged?1.15:1),resolved:false};s.phase='enemy';this.message(`${type==='physical'?e.domain.attack:e.domain.spell} · ${type==='physical'?'물리':'마법'} ${style.name}. 공격 예고 뒤 표시된 키를 입력하세요.`)}
- qteInput(key,shift=false){const s=this.s,a=s.attack;if(s.phase!=='enemy'||s.paused||!a||a.prep>0||a.resolved)return false;key=key.toLowerCase();if(key===' '||key==='space'){if(s.curse==='dodge'){this.message('회피 봉인 중입니다. 표시된 QTE 키로 패링하세요.');return false}s.dodges++;s.streak=0;s.shield=false;a.resolved=true;this.endStrike('회피 성공.');return true}if(s.curse==='parry'){this.message('패링 봉인 중입니다. Space로 회피하세요.');return false}const required=a.sequence[a.index];if(key!==required.key||Boolean(shift)!==required.shift){a.resolved=true;this.takeHit('QTE 입력 실패');return false}a.index++;if(a.index<a.sequence.length){a.remaining=a.limit;this.touch();return true}a.resolved=true;s.parries++;if(this.trial())s.streak++;let mult=.55;if(this.trial()&&s.streak>=3){s.streak=0;s.empowered++;mult=1.65}const dealt=Math.min(s.enemyHp,damage(this.stats().physical*mult,this.enemy().physical));s.enemyHp-=dealt;s.shield=false;if(s.enemyHp<=0)this.clearFloor();else this.endStrike(`${mult>1?'운명의 강화 반격':'패링 반격'} · 물리 피해 ${dealt}.`);return true}
+ nextStrike(first=false){const s=this.s;s.chainLeft--;const e=this.enemy(),type=this.rng()<e.domain.physical?'physical':'magical',style=this.pick([{name:'정면 공격',power:1},{name:'강공격',power:1.22},{name:'속공',power:.85}]);const rules=qteRules(s.floor,s.difficulty,this.rng);s.attack={...rules,remaining:rules.limit,prep:first?900:600,type,style:style.name,power:style.power*(s.enraged?1.15:1),resolved:false};s.phase='enemy';this.message(`${type==='physical'?e.domain.attack:e.domain.spell} · ${type==='physical'?'물리':'마법'} ${style.name}. 표시가 성공 구간에 들어오면 키를 누르세요.`)}
+ qteInput(key){
+  const s=this.s,a=s.attack;
+  if(s.phase!=='enemy'||s.paused||!a||a.prep>0||a.resolved)return false;
+  key=key.toLowerCase();
+  const dodge=key===' '||key==='space';
+  if(dodge&&s.curse==='dodge'){this.message('회피 봉인 중입니다. 표시된 키로 패링하세요.');return false}
+  if(!dodge&&s.curse==='parry'){this.message('패링 봉인 중입니다. Space로 회피하세요.');return false}
+  a.resolved=true;
+  if(!dodge&&key!==a.key){this.takeHit('다른 키 입력');return false}
+  const position=1-a.remaining/a.limit;
+  if(position<a.zoneStart||position>a.zoneEnd){this.takeHit(position<a.zoneStart?'너무 빠른 입력':'너무 늦은 입력');return false}
+  if(dodge){s.dodges++;s.streak=0;s.shield=false;this.endStrike('회피 성공.');return true}
+  s.parries++;if(this.trial())s.streak++;
+  let mult=.55;if(this.trial()&&s.streak>=3){s.streak=0;s.empowered++;mult=1.65}
+  const dealt=Math.min(s.enemyHp,damage(this.stats().physical*mult,this.enemy().physical));
+  s.enemyHp-=dealt;s.shield=false;
+  if(s.enemyHp<=0)this.clearFloor();else this.endStrike((mult>1?'운명의 강화 반격':'패링 반격')+' · 물리 피해 '+dealt+'.');
+  return true;
+ }
  endStrike(message){const s=this.s;if(this.checkRage()){s.chainLeft++;s.chainTotal++}if(s.chainLeft>0){this.nextStrike();s.message=message+' '+s.message}else{s.phase='player';s.attack=null;s.curse=null;s.message=message+' 다음 행동을 선택하세요.'}this.touch()}
  takeHit(reason){const s=this.s,a=s.attack;if(!a||s.phase!=='enemy')return;const stats=this.stats(),magic=a.type==='magical',raw=this.enemy().attack*this.cfg().damage*a.power*(s.shield?.4:1),dealt=Math.min(s.hp,damage(raw,magic?stats.resist:stats.armor));s.hp-=dealt;s.damageTaken+=dealt;s.streak=0;s.shield=false;if(s.hp<=0){s.phase='lost';s.attack=null;this.message(`원정 중단 · ${s.floor}층에서 쓰러졌습니다. 재도전 시 골드 10%를 잃고 이 층을 다시 시작합니다.`)}else this.endStrike(`${reason} · ${magic?'마법':'물리'} 피해 ${dealt}.`)}
  update(dt){const s=this.s;if(s.paused||!['player','enemy'].includes(s.phase))return;s.elapsed+=Math.max(0,Math.min(100,dt));if(s.phase!=='enemy')return;const a=s.attack;if(a.prep>0){a.prep=Math.max(0,a.prep-dt);if(a.prep===0)this.touch();return}a.remaining-=dt;if(a.remaining<=0&&!a.resolved){a.resolved=true;this.takeHit('QTE 시간 초과')}}

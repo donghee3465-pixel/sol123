@@ -1,6 +1,6 @@
 /* MP progression, consumables and shops. Legacy AP field is retained only for v1 save migration. */
 (function(){'use strict';const {TowerGame:G,SLOTS,RARITIES,DIFFICULTIES}=Tower,P=G.prototype;
-const POTIONS={hp10:{name:'체력 물약 10%',hp:.1,mp:0,price:12},hp20:{name:'체력 물약 20%',hp:.2,mp:0,price:24},hp30:{name:'체력 물약 30%',hp:.3,mp:0,price:36},hp50:{name:'체력 물약 50%',hp:.5,mp:0,price:60},mp15:{name:'마나 물약 15%',hp:0,mp:.15,price:18},mp30:{name:'마나 물약 30%',hp:0,mp:.3,price:36},both30:{name:'넥타르 30%',hp:.3,mp:.3,price:95},both50:{name:'암브로시아 50%',hp:.5,mp:.5,price:160}};
+const POTIONS={hp10:{name:'HP 회복약 10%',hp:.1,mp:0,price:12},hp20:{name:'HP 회복약 20%',hp:.2,mp:0,price:24},hp30:{name:'HP 회복약 30%',hp:.3,mp:0,price:36},hp50:{name:'HP 회복약 50%',hp:.5,mp:0,price:60},mp15:{name:'MP 회복약 15%',hp:0,mp:.15,price:18},mp30:{name:'MP 회복약 30%',hp:0,mp:.3,price:36},both30:{name:'HP·MP 회복약 30%',hp:.3,mp:.3,price:95},both50:{name:'HP·MP 회복약 50%',hp:.5,mp:.5,price:160}};
 const NAMES={sword:['청동 참격','전령의 연격','영웅의 돌파','미궁 분쇄','전쟁신의 격돌','뇌정의 심판'],staff:['마력탄','대지의 파동','달빛 폭발','태양의 심판','황금 변이','운명의 대격류']};
 function gear(s,slot){return s.inventory.find(i=>i.id===s.equipped[slot])}function bonus(s){const a=gear(s,'armor'),r=gear(s,'robe');return {hp:Math.round((a?.power||0)*(1+(a?.rank||0)*.12)+(r?.power||0)*.25),mp:Math.round((r?.power||0)*(.65+(r?.rank||0)*.08)+(a?.power||0)*.1)}}
 P.maxHp=function(){return this.cfg().hp+(this.s.floor-1)*3+bonus(this.s).hp};P.maxMp=function(){return 40+(this.s.floor-1)*2+bonus(this.s).mp};

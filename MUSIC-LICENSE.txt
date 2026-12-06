@@ -1,4 +1,0 @@
-# Original music
-The Bronze Threshold is an original procedural score composed for this game. No external recordings, samples, melodies or arrangements are used. The score and synthesizer code in dist/audio.js may be used, modified and redistributed under CC0-1.0. This notice applies only to that score/code, not the MapleStory font or other project assets. The mood references are not soundtrack sources.
-
-Includes twelve original deity themes: Zeus, Hera, Poseidon, Demeter, Athena, Apollo, Artemis, Ares, Aphrodite, Hephaestus, Hermes and Dionysus. All synthesized locally with unique motifs, tempo and instrumentation.
