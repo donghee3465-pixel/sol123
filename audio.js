@@ -36,22 +36,42 @@
   const profiles = {
     choir: [[710, 235, .74], [1200, 340, .33], [2480, 600, .14]],
     horn: [[360, 200, .42], [780, 360, .61], [1500, 560, .28]],
-    strings: [[300, 185, .24], [970, 525, .62], [2280, 670, .25]]
+    strings: [[300, 185, .24], [970, 525, .62], [2280, 670, .25]],
+    lyre: [[330, 180, .65], [770, 400, .32], [1500, 430, .18]],
+    flute: [[430, 170, .76], [840, 220, .30]]
   };
   const passages = [[0, 2.5], [0, 1.5, 3], [0, 1.5, 2.5, 3.5]];
-  const themes = {
-    '제우스': { transpose: -2, bpm: 106, offset: 8 },
-    '헤라': { transpose: 1, bpm: 91, offset: 4 },
-    '포세이돈': { transpose: -4, bpm: 98, offset: 5 },
-    '데메테르': { transpose: 2, bpm: 89, offset: 2 },
-    '아테나': { transpose: 0, bpm: 102, offset: 6 },
-    '아폴론': { transpose: 3, bpm: 96, offset: 1 },
-    '아르테미스': { transpose: 5, bpm: 99, offset: 3 },
-    '아레스': { transpose: -5, bpm: 110, offset: 9 },
-    '아프로디테': { transpose: 1, bpm: 88, offset: 2 },
-    '헤파이스토스': { transpose: -6, bpm: 104, offset: 10 },
-    '헤르메스': { transpose: 2, bpm: 108, offset: 7 },
-    '디오니소스': { transpose: -1, bpm: 97, offset: 11 }
+  // Each boss has its own title, tempo, harmonic roots, voicing, melody, lead and rhythm.
+  const bossScores = {
+    "헤르메스": ["The Winged Herald",116,43,[0,2,-3,5],[12,19,22],[[12,19,17,21],[14,17,22,19],[12,15,19,24],[14,21,19,17]],"lyre",0.58,0.35,"quick"],
+    "데메테르": ["The Withered Harvest",84,40,[0,-3,-5,-2],[12,19,27],[[12,15,19],[17,15,12],[10,12,17],[14,19,15]],"strings",0.83,0.54,"swell"],
+    "헤파이스토스": ["Iron of the Undying Forge",103,36,[0,-2,1,-5],[12,18,22],[[12,12,18,15],[14,12,20,15],[13,16,19,13],[12,17,19,14]],"horn",0.36,1.02,"forge"],
+    "아르테미스": ["The Silver Hunt",98,45,[0,-2,-5,-4],[12,19,26],[[19,24,22],[21,17,19],[15,22,19],[17,21,24,22]],"flute",0.48,0.53,"hunt"],
+    "아폴론": ["The Unblinking Sun",101,41,[0,2,-3,-5],[12,19,28],[[16,19,24,26],[18,21,23],[15,22,24,27],[14,19,23,24]],"horn",0.62,0.61,"solar"],
+    "아레스": ["The Red Phalanx",110,35,[0,1,0,-5],[12,18,24],[[12,12,18,15],[13,19,16,13],[12,15,22,18],[14,12,17,21]],"horn",0.4,1.12,"march"],
+    "아테나": ["Beneath the Aegis",97,43,[0,-3,2,-5],[12,19,26],[[12,17,19,22],[15,19,24],[14,18,21,26],[17,22,19]],"strings",0.71,0.72,"guard"],
+    "포세이돈": ["Beneath the Ninth Wave",91,33,[0,-2,-5,2],[12,19,25],[[12,19,18],[10,15,19],[7,14,17,19],[14,22,20,13]],"horn",0.8,0.93,"swell"],
+    "헤라": ["The Peacock Throne",90,40,[0,3,-2,-5],[12,19,27],[[17,20,16],[19,22,17],[15,18,23,20],[19,16,14]],"choir",0.97,0.63,"court"],
+    "제우스": ["Judgment of the Thunder Throne",106,34,[0,3,-3,-1],[12,19,27],[[19,24,27,26],[22,26,31,29],[24,27,29,34],[26,29,25,31]],"horn",1.07,1.18,"thunder"],
+    "아프로디테": ["Rose Behind the Mirror",86,46,[0,4,-3,-5],[12,19,28],[[19,23,24],[20,24,27],[17,21,25,24],[14,19,22]],"lyre",0.94,0.38,"court"],
+    "디오니소스": ["Masque of the Vine",108,38,[0,3,-1,1],[12,18,27],[[12,15,21,18],[15,22,18,25],[14,17,23,19],[13,19,16,24]],"flute",0.64,0.8,"revel"]
+  };
+  const themes = Object.fromEntries(Object.entries(bossScores).map(([god,
+    [title, bpm, root, roots, voicing, melody, lead, choirLevel, drumLevel, rhythm]]) =>
+    [god, { title, bpm, root, roots, voicing, melody, lead, choirLevel, drumLevel, rhythm }]));
+
+  // [lead beat offsets, percussion beat offsets, plucked string beat offsets]
+  const grooves = {
+    quick: [[0, .5, 1.5, 2.75], [0, 2.5, 3.5], [0, .5, 1, 1.5, 2, 2.5, 3, 3.5]],
+    swell: [[.4, 1.9, 3, 3.5], [0, 2.25], [0, 1, 2, 3]],
+    forge: [[0, .85, 2.25, 3.25], [0, .75, 1.5, 2.5, 3.25], [0, .75, 1.5, 2.5, 3]],
+    hunt: [[.35, 1.25, 2.1, 3.15], [.5, 2.75], [0, .75, 1.5, 2.5, 3.25]],
+    solar: [[0, 1.15, 2.05, 3.05], [0, 2, 3.1], [0, .5, 1.5, 2, 2.5, 3.5]],
+    march: [[0, .75, 1.75, 2.75], [0, .5, 1.5, 2, 2.75, 3.5], [0, .5, 1, 1.5, 2, 2.5, 3, 3.5]],
+    guard: [[0, 1.25, 2.35, 3.15], [0, 1.75, 3.15], [0, .5, 1.5, 2, 2.75, 3.5]],
+    court: [[.10, 1.45, 2.55, 3.15], [0, 2.85], [0, 1, 2, 2.75, 3.5]],
+    thunder: [[0, .80, 1.75, 3.05], [0, 1.5, 2.25, 3, 3.5], [0, .5, 1, 1.5, 2, 2.5, 3, 3.5]],
+    revel: [[0, .75, 1.5, 2.8], [0, .75, 1.5, 2.25, 3.3], [0, .5, 1.5, 2.25, 2.75, 3.5]]
   };
 
   const voices = new Set();
@@ -118,8 +138,7 @@
   }
 
   function playBar(time, beat, index) {
-    const transpose = theme?.transpose ?? 0;
-    const [bass, tenor, alto, soprano] = harmonies[index].map(note => note + transpose);
+    const [bass, tenor, alto, soprano] = harmonies[index];
     const energy = index < 2 ? 0 : index < 7 ? 1 : 2;
     const long = beat * 3.95;
 
@@ -152,7 +171,7 @@
     for (const [at, note, beats] of mainMotif[index]) {
       const when = time + at * beat;
       const duration = beats * beat;
-      const pitch = note + transpose;
+      const pitch = note;
       voice(when, duration, [.059, .084, .106][energy], 'horn', hz(pitch),
         .075, .18, { pan: -.12 });
       if (energy) voice(when + .03, duration - .03, energy === 2 ? .067 : .039, 'horn',
@@ -160,14 +179,57 @@
     }
   }
 
+  function playBossBar(time, beat, index, score) {
+    const measure = index % score.roots.length;
+    const bass = score.root + score.roots[measure];
+    const chord = score.voicing.map(note => bass + note);
+    const [entrances, drumHits, strings] = grooves[score.rhythm];
+    const intensity = index >= 4 ? 1.19 : 1;
+    voice(time, beat * 3.94, .086, 'strings', hz(bass), .16, .39, { pan: -.14 });
+    voice(time, beat * 3.95, .094, 'sine', hz(bass - 12), .10, .38);
+    chord.forEach((note, i) => {
+      const pan = (i - 1) * .34;
+      voice(time, beat * 3.90, .065 * score.choirLevel * intensity, 'choir', hz(note), .29, .41, { detune: -5, pan });
+      if (score.choirLevel >= .7) voice(time + .055, beat * 3.83, .025 * intensity, 'choir',
+        hz(note + 12), .30, .39, { detune: 6, pan: -pan });
+    });
+    const stringFigure = [bass, ...chord, chord[0] + 12, chord[1]];
+    strings.forEach((at, i) => {
+      const timbre = score.lead === 'lyre' ? 'lyre' : 'strings';
+      voice(time + beat * at, beat * .42, i % 3 === 0 ? .067 : .042, timbre,
+        hz(stringFigure[i % stringFigure.length]), .021, .08, { pan: i % 2 ? .32 : -.28 });
+    });
+    drumHits.forEach((at, i) => {
+      const hit = time + at * beat;
+      const level = (i === 0 ? .195 : .114) * score.drumLevel * intensity;
+      voice(hit, .39, level, 'sine', 141, .006, .27, { fall: 45 });
+      voice(hit, .16, level * .50, 'triangle', 292, .006, .11, { fall: 91, pan: i % 2 ? .22 : -.22 });
+      if (score.rhythm === 'forge' || score.rhythm === 'thunder') voice(hit + .02, .24, level * .22, 'triangle',
+        710, .009, .18, { fall: 285, pan: .28 });
+    });
+    score.melody[measure].forEach((interval, i, phrase) => {
+      const beatAt = entrances[i];
+      const span = (entrances[i + 1] ?? 4.06) - beatAt;
+      const length = Math.min(1.30, span * .92) * beat;
+      const when = time + beatAt * beat;
+      const pitch = score.root + interval;
+      const attack = score.lead === 'lyre' ? .018 : .074;
+      voice(when, length, .118 * intensity, score.lead, hz(pitch), attack, Math.min(.17, length * .37), { pan: -.10 });
+      if ((score.lead === 'horn' || score.rhythm === 'guard') && (i === 0 || i === phrase.length - 1)) {
+        voice(when + .025, length - .025, .051, 'horn', hz(pitch - 12), .065, .10, { detune: 5, pan: .32 });
+      }
+    });
+  }
+
   function schedule() {
     if (!context || context.state !== 'running') return;
     if (next < context.currentTime) next = context.currentTime + .035;
     while (next < context.currentTime + .55) {
       const beat = 60 / (theme?.bpm ?? 94);
-      playBar(next, beat, bar);
+      if (theme) playBossBar(next, beat, bar, theme);
+      else playBar(next, beat, bar);
       next += beat * 4;
-      bar = (bar + 1) % harmonies.length;
+      bar = (bar + 1) % (theme ? theme.roots.length * 2 : harmonies.length);
     }
   }
 
@@ -232,13 +294,14 @@
 
   window.OlympusAudio = {
     settings,
+    get trackName() { return theme?.title ?? 'The Oath of Olympus'; },
     start,
     stop,
     setTheme(name) {
       const selected = Object.hasOwn(themes, name) ? themes[name] : null;
       if (selected === theme) return;
       theme = selected;
-      bar = selected?.offset ?? 0;
+      bar = 0;
       // Replace queued voices only when music is already active.
       // Otherwise the first user gesture will start the selected theme.
       if (timer !== undefined) {
