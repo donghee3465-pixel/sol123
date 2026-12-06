@@ -34,11 +34,11 @@
     [[0, 67, 1.75], [2, 62, 1.75]]
   ];
   const profiles = {
-    choir: [[710, 235, .74], [1200, 340, .33], [2480, 600, .14]],
-    horn: [[360, 200, .42], [780, 360, .61], [1500, 560, .28]],
-    strings: [[300, 185, .24], [970, 525, .62], [2280, 670, .25]],
-    lyre: [[330, 180, .65], [770, 400, .32], [1500, 430, .18]],
-    flute: [[430, 170, .76], [840, 220, .30]]
+    choir: [[605, 205, .65], [1080, 270, .28], [1960, 520, .07]],
+    horn: [[390, 215, .78], [840, 350, .43], [1390, 470, .10]],
+    strings: [[260, 180, .55], [660, 395, .48], [1510, 700, .16]],
+    lyre: [[300, 185, .62], [680, 320, .29], [1240, 420, .09]],
+    flute: [[400, 195, .63], [790, 315, .22]]
   };
   const passages = [[0, 2.5], [0, 1.5, 3], [0, 1.5, 2.5, 3.5]];
   // Each boss has its own title, tempo, harmonic roots, voicing, melody, lead and rhythm.
@@ -90,33 +90,46 @@
   function waveFor(type, frequency) {
     const key = type + ':' + frequency;
     if (waves.has(key)) return waves.get(key);
-    const real = new Float32Array(33);
-    const imaginary = new Float32Array(33);
+    const real = new Float32Array(25);
+    const imaginary = new Float32Array(25);
     for (let harmonic = 1; harmonic < imaginary.length; harmonic++) {
       const partial = frequency * harmonic;
       const formants = profiles[type].reduce((sum, [centre, width, strength]) =>
         sum + strength * Math.exp(-.5 * ((partial - centre) / width) ** 2), 0);
-      const fundamental = type === 'choir' ? .12 : .2;
-      imaginary[harmonic] = ((harmonic === 1 ? fundamental : .025) + formants) / harmonic ** .8;
+      const fundamental = type === 'choir' ? .23 : .37;
+      const rolloff = 1 / (1 + (partial / 1850) ** 3);
+      const strength = ((harmonic === 1 ? fundamental : .012) + formants) * rolloff / harmonic ** .95;
+      const phase = harmonic === 1 ? 0 : Math.sin(harmonic * 1.79) * 1.25;
+      real[harmonic] = Math.sin(phase) * strength;
+      imaginary[harmonic] = Math.cos(phase) * strength;
     }
     const wave = context.createPeriodicWave(real, imaginary);
     waves.set(key, wave);
     return wave;
   }
 
-  function voice(time, duration, level, type, frequency, attack, release, { detune = 0, pan = 0, fall = 0 } = {}) {
+  function voice(time, duration, level, type, frequency, attack, release, { detune = 0, pan = 0 } = {}) {
     const oscillator = context.createOscillator();
     const envelope = context.createGain();
     if (Object.hasOwn(profiles, type)) oscillator.setPeriodicWave(waveFor(type, frequency));
     else oscillator.type = type;
     oscillator.detune.value = detune;
     oscillator.frequency.setValueAtTime(frequency, time);
-    if (fall) oscillator.frequency.exponentialRampToValueAtTime(fall, time + duration * .6);
+    if (duration > .38 && type !== 'lyre' && Object.hasOwn(profiles, type)) {
+      const bend = type === 'choir' ? 8 : type === 'strings' ? 6 : 4;
+      for (let t = .17, i = 0; t < duration - .06; t += .10, i++) {
+        oscillator.detune.linearRampToValueAtTime(detune + (i % 2 ? -bend : bend), time + t);
+      }
+      oscillator.detune.linearRampToValueAtTime(detune, time + duration);
+    }
 
     const gain = envelope.gain;
     gain.setValueAtTime(0, time);
-    gain.linearRampToValueAtTime(level, time + attack);
-    gain.linearRampToValueAtTime(level * .72, time + duration - release);
+    const peak = type === 'lyre' || type === 'sine' ? attack : Math.max(attack, Math.min(.18, duration * .37));
+    const sustain = Math.max(peak, duration - release);
+    gain.linearRampToValueAtTime(level * .52, time + peak * .55);
+    gain.linearRampToValueAtTime(level, time + peak);
+    gain.linearRampToValueAtTime(level * (type === 'lyre' ? .36 : .68), time + sustain);
     gain.linearRampToValueAtTime(0, time + duration);
 
     oscillator.connect(envelope);
@@ -137,6 +150,15 @@
     oscillator.stop(time + duration + .015);
   }
 
+  // Fixed, inharmonic resonances make a drum strike without electronic pitch sweeps.
+  function drum(time, level, pan = 0, accent = false) {
+    voice(time, .56, level, 'sine', 49, .035, .47, { pan });
+    voice(time + .008, .37, level * .54, 'sine', 71, .018, .30, { pan });
+    voice(time + .015, .23, level * .36, 'sine', 113, .013, .18, { pan });
+    voice(time + .021, .15, level * .20, 'sine', 181, .009, .12, { pan });
+    if (accent) voice(time + .028, .24, level * .16, 'sine', 247, .014, .18, { pan });
+  }
+
   function playBar(time, beat, index) {
     const [bass, tenor, alto, soprano] = harmonies[index];
     const energy = index < 2 ? 0 : index < 7 ? 1 : 2;
@@ -155,17 +177,15 @@
     const subdivision = energy ? .5 : 1;
     const count = energy ? figure.length : 4;
     for (let i = 0; i < count; i++) {
-      const accents = i % 3 === 0 ? .054 : .029;
-      voice(time + i * subdivision * beat, beat * subdivision * .93, accents, 'strings',
-        hz(figure[i]), .026, .09, { detune: i % 2 ? 3 : -3, pan: i % 2 ? .30 : -.24 });
+      const accents = i % 3 === 0 ? .041 : .024;
+      voice(time + i * subdivision * beat, beat * subdivision * 1.34, accents, 'strings',
+        hz(figure[i]), .073, .14, { detune: i % 2 ? 4 : -4, pan: i % 2 ? .30 : -.24 });
     }
 
     for (const at of passages[energy]) {
       const accent = at === 0 ? .18 : .104;
       const hit = time + at * beat;
-      voice(hit, .42, accent, 'sine', 125, .007, .31, { fall: 44 });
-      voice(hit, .22, accent * .38, 'triangle', 235, .008, .13, { fall: 87, pan: at ? .25 : 0 });
-      if (energy === 2) voice(hit + .022, .17, .037, 'triangle', 415, .006, .12, { fall: 127, pan: -.32 });
+      drum(hit, accent, at ? .15 : 0, energy === 2);
     }
 
     for (const [at, note, beats] of mainMotif[index]) {
@@ -196,16 +216,13 @@
     const stringFigure = [bass, ...chord, chord[0] + 12, chord[1]];
     strings.forEach((at, i) => {
       const timbre = score.lead === 'lyre' ? 'lyre' : 'strings';
-      voice(time + beat * at, beat * .42, i % 3 === 0 ? .067 : .042, timbre,
-        hz(stringFigure[i % stringFigure.length]), .021, .08, { pan: i % 2 ? .32 : -.28 });
+      voice(time + beat * at, beat * (timbre === 'lyre' ? .56 : .78), i % 3 === 0 ? .054 : .033, timbre,
+        hz(stringFigure[i % stringFigure.length]), .032, .12, { pan: i % 2 ? .32 : -.28 });
     });
     drumHits.forEach((at, i) => {
       const hit = time + at * beat;
       const level = (i === 0 ? .195 : .114) * score.drumLevel * intensity;
-      voice(hit, .39, level, 'sine', 141, .006, .27, { fall: 45 });
-      voice(hit, .16, level * .50, 'triangle', 292, .006, .11, { fall: 91, pan: i % 2 ? .22 : -.22 });
-      if (score.rhythm === 'forge' || score.rhythm === 'thunder') voice(hit + .02, .24, level * .22, 'triangle',
-        710, .009, .18, { fall: 285, pan: .28 });
+      drum(hit, level, i % 2 ? .17 : -.17, score.rhythm === 'forge' || score.rhythm === 'thunder');
     });
     score.melody[measure].forEach((interval, i, phrase) => {
       const beatAt = entrances[i];
@@ -259,7 +276,7 @@
         bus = context.createGain();
         bus.connect(master);
         if (typeof context.createConvolver === 'function') {
-          const frames = Math.ceil(context.sampleRate * 1.8);
+          const frames = Math.ceil(context.sampleRate * 2.15);
           const impulse = context.createBuffer(2, frames, context.sampleRate);
           let seed = 7201;
           for (let channel = 0; channel < impulse.numberOfChannels; channel++) {
@@ -274,7 +291,7 @@
           const room = context.createConvolver();
           const wet = context.createGain();
           room.buffer = impulse;
-          wet.gain.value = .24;
+          wet.gain.value = .29;
           bus.connect(room);
           room.connect(wet);
           wet.connect(master);
